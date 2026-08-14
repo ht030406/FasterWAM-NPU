@@ -254,3 +254,6 @@ third_party/RoboTwin/envs/curobo_1/
 .tools/
 third_party/LIBERO/
 third_party/LIBERO-plus/
+test.py
+offline_wheels/
+docs/ALGORITHM_NOTES_ZH.md

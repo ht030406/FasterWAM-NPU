@@ -4,6 +4,7 @@ import inspect
 from pathlib import Path
 
 import torch
+import torch_npu
 from hydra.utils import instantiate
 from omegaconf import DictConfig
 from PIL import Image
@@ -354,15 +355,30 @@ def build_datasets(data_cfg: DictConfig):
 
 
 def _resolve_train_device() -> str:
-    if not torch.cuda.is_available():
-        return "cpu"
-    device_count = torch.cuda.device_count()
-    if device_count <= 1:
-        return "cuda:0"
     local_rank = int(os.environ.get("LOCAL_RANK", "0"))
-    if local_rank < 0 or local_rank >= device_count:
-        return "cuda:0"
-    return f"cuda:{local_rank}"
+
+    if torch_npu.npu.is_available():
+        device_count = torch.npu.device_count()
+        if device_count <= 0:
+            return "cpu"
+        if local_rank < 0 or local_rank >= device_count:
+            local_rank = 0
+        device = torch.device("npu", local_rank)
+        torch.npu.set_device(device)
+        return str(device)
+
+    if torch.cuda.is_available():
+        device_count = torch.cuda.device_count()
+        if device_count <= 1:
+            torch.cuda.set_device(0)
+            return "cuda:0"
+        if local_rank < 0 or local_rank >= device_count:
+            local_rank = 0
+        device = torch.device("cuda", local_rank)
+        torch.cuda.set_device(device)
+        return str(device)
+
+    return "cpu"
 
 
 def run_training(cfg: DictConfig):

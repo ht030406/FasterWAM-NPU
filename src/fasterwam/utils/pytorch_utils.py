@@ -4,6 +4,7 @@ import random
 import collections
 
 import torch
+import torch_npu
 import torch.distributed as dist
 import numpy as np
 
@@ -30,6 +31,8 @@ def set_global_seed(seed: int, get_worker_init_fn: bool = False) -> Optional[Cal
     torch.manual_seed(process_seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(process_seed)
+    if torch_npu.npu.is_available():
+        torch.npu.manual_seed_all(process_seed)
 
     return worker_init_function if get_worker_init_fn else None
 

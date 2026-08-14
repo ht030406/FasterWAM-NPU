@@ -207,6 +207,8 @@ def _resolve_worker_task_choice() -> str:
 
 def _parse_gpu_ids(manager: DictConfig) -> list[str]:
     visible = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
+    if not visible:
+        visible = os.environ.get("ASCEND_RT_VISIBLE_DEVICES", "").strip()
     if visible:
         gpu_ids = [item.strip() for item in visible.split(",") if item.strip()]
     else:
@@ -219,9 +221,9 @@ def _parse_gpu_ids(manager: DictConfig) -> list[str]:
                 raise ValueError(f"MULTIRUN.num_gpus must be positive, got {num_gpus}")
             gpu_ids = [str(index) for index in range(num_gpus)]
     if not gpu_ids:
-        raise ValueError("No GPU IDs are available for LIBERO evaluation.")
+        raise ValueError("No GPU/NPU IDs are available for LIBERO evaluation.")
     if len(set(gpu_ids)) != len(gpu_ids):
-        raise ValueError(f"Duplicate GPU IDs: {gpu_ids}")
+        raise ValueError(f"Duplicate GPU/NPU IDs: {gpu_ids}")
     return gpu_ids
 
 
@@ -355,7 +357,8 @@ def run_evaluation(
                     log_path = log_dir / f"{chunk_id}_gpu{gpu_id}.log"
                     log_handle = log_path.open("w", encoding="utf-8")
                     env = os.environ.copy()
-                    env["CUDA_VISIBLE_DEVICES"] = gpu_id
+                    env["ASCEND_RT_VISIBLE_DEVICES"] = gpu_id
+                    env.pop("CUDA_VISIBLE_DEVICES", None)
                     command = build_command(record, gpu_id)
                     process = subprocess.Popen(
                         command,

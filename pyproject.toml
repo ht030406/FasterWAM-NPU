@@ -63,7 +63,7 @@ url = "https://pypi.org/simple"
 default = true
 
 [tool.uv.sources]
-torch = { path = "offline_wheels/torch-2.7.1+cpu-cp310-cp310-manylinux_2_28_x86_64.whl" }
+torch = { path = ".offline_wheels/torch-2.7.1+cpu-cp310-cp310-manylinux_2_28_x86_64.whl" }
 torch_npu = { path = "offline_wheels/torch_npu-2.7.1.post4-cp310-cp310-manylinux_2_28_x86_64.whl" }
 torchvision = { path = "offline_wheels/torchvision-0.22.1+cpu-cp310-cp310-manylinux_2_28_x86_64.whl" }
 torchcodec = { path = "offline_wheels/torchcodec-0.5-cp310-cp310-manylinux_2_28_x86_64.whl" }

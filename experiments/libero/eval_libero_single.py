@@ -10,6 +10,7 @@ from typing import Any, Optional
 import hydra
 import numpy as np
 import torch
+import torch_npu
 from accelerate import PartialState
 from hydra.utils import instantiate
 from omegaconf import DictConfig, OmegaConf
@@ -93,6 +94,8 @@ def _resolve_eval_device(cfg: DictConfig) -> str:
     eval_device = cfg.EVALUATION.get("device")
     if eval_device is not None:
         return str(eval_device)
+    if torch_npu.npu.is_available():
+        return "npu:0"
     return "cuda" if torch.cuda.is_available() else "cpu"
 
 

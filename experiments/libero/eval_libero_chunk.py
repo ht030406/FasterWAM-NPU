@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 import torch
+import torch_npu
 from accelerate import PartialState
 from hydra import compose, initialize_config_dir
 from hydra.utils import instantiate
@@ -205,6 +206,8 @@ def run_chunk(cfg: DictConfig, task_choices: list[tuple[str, int]]) -> list[dict
         gc.collect()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
+        if torch_npu.npu.is_available():
+            torch_npu.npu.empty_cache()
 
     logging.info(
         "Chunk completed: tasks=%s duration=%.2fs",

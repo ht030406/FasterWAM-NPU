@@ -9,6 +9,7 @@ from typing import Any
 
 import hydra
 import torch
+import torch_npu
 import torch.distributed as dist
 from omegaconf import DictConfig, ListConfig
 from tqdm import tqdm
@@ -34,9 +35,14 @@ def _init_distributed():
         return False, 0, 1, 0
 
     local_rank = int(os.environ.get("LOCAL_RANK", "0"))
-    backend = "nccl" if torch.cuda.is_available() else "gloo"
-    if torch.cuda.is_available():
+    if torch_npu.npu.is_available():
+        backend = "hccl"
+        torch.npu.set_device(torch.device("npu", local_rank))
+    elif torch.cuda.is_available():
+        backend = "nccl"
         torch.cuda.set_device(local_rank)
+    else:
+        backend = "gloo"
 
     if not dist.is_initialized():
         dist.init_process_group(backend=backend, init_method="env://")
@@ -174,6 +180,11 @@ def main(cfg: DictConfig):
     is_distributed, rank, world_size, local_rank = _init_distributed()
     if is_distributed and rank == 0:
         logger.info("Distributed enabled: world_size=%d", world_size)
+    if (not is_distributed) and torch_npu.npu.is_available() and torch.npu.device_count() > 1:
+        logger.info(
+            "Multi-NPU available. To use it, run: torchrun --standalone --nproc_per_node=%d scripts/precompute_text_embeds.py",
+            torch.npu.device_count(),
+        )
     if (not is_distributed) and torch.cuda.is_available() and torch.cuda.device_count() > 1:
         logger.info(
             "Multi-GPU available. To use it, run: torchrun --standalone --nproc_per_node=%d scripts/precompute_text_embeds.py",
@@ -204,7 +215,10 @@ def main(cfg: DictConfig):
         logger.warning("No prompts found from tasks.jsonl; nothing to do.")
         return
 
-    if torch.cuda.is_available():
+    if torch_npu.npu.is_available():
+        device = f"npu:{local_rank}" if is_distributed else "npu:0"
+        torch.npu.set_device(torch.device(device))
+    elif torch.cuda.is_available():
         device = f"cuda:{local_rank}" if is_distributed else "cuda"
     else:
         device = "cpu"
@@ -275,7 +289,7 @@ def main(cfg: DictConfig):
         fully_cached_global = fully_cached_local
         to_encode_global = len(prompts)
         if is_distributed:
-            reduce_device = torch.device(device) if device.startswith("cuda") else torch.device("cpu")
+            reduce_device = torch.device(device) if device.startswith(("cuda", "npu")) else torch.device("cpu")
             count_tensor = torch.tensor([fully_cached_local, len(prompts)], device=reduce_device, dtype=torch.long)
             dist.all_reduce(count_tensor, op=dist.ReduceOp.SUM)
             fully_cached_global = int(count_tensor[0].item())
@@ -292,7 +306,7 @@ def main(cfg: DictConfig):
     prompts_encoded_local = len(prompts)
     prompts_encoded_global = prompts_encoded_local
     if is_distributed:
-        reduce_device = torch.device(device) if device.startswith("cuda") else torch.device("cpu")
+        reduce_device = torch.device(device) if device.startswith(("cuda", "npu")) else torch.device("cpu")
         count_tensor = torch.tensor([prompts_encoded_local], device=reduce_device, dtype=torch.long)
         dist.all_reduce(count_tensor, op=dist.ReduceOp.SUM)
         prompts_encoded_global = int(count_tensor.item())
@@ -341,7 +355,7 @@ def main(cfg: DictConfig):
 
     over_length_global = over_length_prompts
     if is_distributed:
-        reduce_device = torch.device(device) if device.startswith("cuda") else torch.device("cpu")
+        reduce_device = torch.device(device) if device.startswith(("cuda", "npu")) else torch.device("cpu")
         over_tensor = torch.tensor([over_length_prompts], device=reduce_device, dtype=torch.long)
         dist.all_reduce(over_tensor, op=dist.ReduceOp.SUM)
         over_length_global = int(over_tensor.item())

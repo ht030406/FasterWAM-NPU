@@ -656,6 +656,8 @@ class Wan22Trainer:
         self.run_start_step = self.global_step
         self.run_start_time = time.perf_counter()
 
+        
+
         while self.global_step < self.max_steps:
             try:
                 sample = next(data_iter)
